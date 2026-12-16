@@ -83,13 +83,23 @@ def _match(data: bytes, text, func_start: int, func_end: int, at: int, p: dict):
     value_reg = ldr & 31
 
     nxt = word(at + 12)
-    hoisted = False
     if isa.is_movz(nxt):
-        # inline: rebuild the constant here
-        seq = _mov_sequence(data, at + 12, min(at + 32, func_end), value_reg, prefix)
+        # inline: the constant is rebuilt here, in its own register
+        const_reg = nxt & 31
+        if const_reg in (ptr, value_reg):
+            return None
+        seq = _mov_sequence(data, at + 12, min(at + 32, func_end), const_reg, prefix)
         if len(seq) != 1 or seq[0] != at + 12:
             return None
         cur = at + 28
+        cmp_word = word(cur)
+        if not isa.is_cmp_register(cmp_word):
+            return None
+        rn, rm = isa.cmp_registers(cmp_word)
+        if rn != value_reg or rm != const_reg:
+            return None
+        cur += 4
+        layout = "inline"
     elif isa.is_cmp_register(nxt):
         # hoisted: compare against a register built earlier in the function
         rn, rm = isa.cmp_registers(nxt)
@@ -97,8 +107,8 @@ def _match(data: bytes, text, func_start: int, func_end: int, at: int, p: dict):
             return None
         if len(_mov_sequence(data, func_start, at, rm, prefix)) != 1:
             return None
-        hoisted = True
         cur = at + 16
+        layout = "hoisted"
     else:
         return None
 
@@ -135,7 +145,7 @@ def _match(data: bytes, text, func_start: int, func_end: int, at: int, p: dict):
         "compare": at,
         "branch": branch_off,
         "loop": loop,
-        "layout": "hoisted" if hoisted else "inline",
+        "layout": layout,
         "applied": applied,
     }
 
@@ -162,8 +172,22 @@ class BranchFlip(Strategy):
             hit = _match(data, macho.text, func.start, func.end, at, p)
             if hit:
                 candidates.append(hit)
+
+        # A function can legitimately contain more than one such loop (for
+        # example one scanning a plan list and one scanning entitlements).
+        # ``constant_layout`` narrows the choice without pinning an address.
+        wanted = params.get("constant_layout", "any")
+        if wanted not in ("any", "inline", "hoisted"):
+            raise StrategyError(f"bad constant_layout: {wanted!r}")
+        if wanted != "any":
+            candidates = [c for c in candidates if c["layout"] == wanted]
+
         if len(candidates) != 1:
-            raise StrategyError(f"expected exactly 1 match, found {len(candidates)}")
+            seen = ", ".join(f"{c['layout']}@0x{c['compare']:x}" for c in candidates) or "none"
+            raise StrategyError(
+                f"expected exactly 1 match, found {len(candidates)} ({seen}); "
+                "set constant_layout to narrow it"
+            )
         c = candidates[0]
 
         branch_pc = macho.text.to_addr(c["branch"])

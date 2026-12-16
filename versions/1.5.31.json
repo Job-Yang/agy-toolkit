@@ -1,0 +1,36 @@
+{
+  "app": "agy",
+  "version": "1.5.31",
+  "platform": "darwin-arm64",
+  "source_sha256": "e130e3cffb6889ae5ecde7e156f88d1cad228d453c9ee1992970f64865998dd8",
+  "strategy": "call-site-check",
+  "params": {
+    "function": "authclient.checkFreeTierEligibility"
+  },
+  "expected_patch": {
+    "sites": [
+      { "offset": "0x2a256cc", "before": "0xb5001720", "after": "0xd503201f" },
+      { "offset": "0x2a1cc3c", "before": "0xb5000960", "after": "0xd503201f" }
+    ],
+    "changed_bytes": 8
+  },
+  "verified": {
+    "date": "2026-12-16",
+    "checks": "4/4 (version, quota, models, interactive model result)",
+    "note": "该版本重写了 checkFreeTierEligibility（768B -> 1648B），函数内分支翻转失效，改用调用点判空。第三个调用点无判空，自动跳过。"
+  },
+  "verify": {
+    "deny_regex": "not eligible|not currently available|not available in your|Eligibility check failed|not supported in your|service is not available",
+    "checks": [
+      { "id": "version", "run": ["{bin}", "--version"], "expect_regex": "1\\.5\\.31" },
+      { "id": "quota", "run": ["{bin}", "usage"], "expect_contains": "Limit" },
+      { "id": "models", "run": ["{bin}", "models"], "expect_contains": "gemini" },
+      {
+        "id": "model-result",
+        "pty": ["-i", "把 apple 翻译成中文，只回复两个字"],
+        "expect_contains": "苹果",
+        "timeout": 90
+      }
+    ]
+  }
+}

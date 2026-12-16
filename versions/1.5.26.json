@@ -1,0 +1,39 @@
+{
+  "app": "agy",
+  "version": "1.5.26",
+  "platform": "darwin-arm64",
+  "source_sha256": "93b6fadddee610cb6f2f2831e561b4f0b5b4c3994776113f53dcb7b963c338a0",
+  "strategy": "branch-flip",
+  "params": {
+    "function": "authclient.checkFreeTierEligibility",
+    "compare_value": 9,
+    "prefix": "free-tie",
+    "tail": "r",
+    "constant_layout": "inline"
+  },
+  "expected_patch": {
+    "offset": "0x20152c0",
+    "before": "0x54fff901",
+    "after": "0x17ffffc8",
+    "changed_bytes": 4
+  },
+  "verified": {
+    "date": "2026-12-08",
+    "checks": "quota + models + interactive model result",
+    "note": "函数内还有一处同形状但使用外提常量的循环，constant_layout=inline 用于排除它。"
+  },
+  "verify": {
+    "deny_regex": "not eligible|not currently available|not available in your|Eligibility check failed|not supported in your|service is not available",
+    "checks": [
+      { "id": "version", "run": ["{bin}", "--version"], "expect_regex": "1\\.5\\.26" },
+      { "id": "quota", "run": ["{bin}", "usage"], "expect_contains": "Limit" },
+      { "id": "models", "run": ["{bin}", "models"], "expect_contains": "gemini" },
+      {
+        "id": "model-result",
+        "pty": ["-i", "把 apple 翻译成中文，只回复两个字"],
+        "expect_contains": "苹果",
+        "timeout": 90
+      }
+    ]
+  }
+}

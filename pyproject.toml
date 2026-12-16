@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "binpatch"
+name = "agy-toolkit"
 version = "0.1.0"
-description = "Version-pinned binary patching with proofs instead of guesses"
+description = "Pinned, verifiable patches for agy (Antigravity CLI), plus the engine that produces them"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }

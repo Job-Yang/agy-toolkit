@@ -1,52 +1,63 @@
-# binpatch
+# agy-toolkit
 
-**Version-pinned binary patching with proofs instead of guesses.**
+Patches and tooling for **agy (Antigravity CLI)** — one pinned patch per release,
+plus the engine and the process that produce them.
 
-Patching a binary is easy. Patching it *safely* — so that you can prove which
-bytes changed, why that is correct, that the result still runs, and that you can
-go back — is the hard part. This is a small, dependency-free framework for that
-second problem.
+Every version is independent. A patch for 1.5.26 and a patch for 1.5.31 are
+different artifacts; neither overwrites the other, and you can switch between
+them instantly.
 
 ```bash
-python3 -m binpatch inspect --profile profiles/example-call-site.json --source ./demo
-python3 -m binpatch patch   --profile profiles/example-call-site.json --source ./demo --output ./demo.patched
-python3 -m binpatch verify  --profile profiles/example-call-site.json --binary ./demo.patched
+# 1. take your own official binary (you supply it; this repo ships no binaries)
+# 2. patch it with the profile for that exact build
+binpatch patch --profile versions/1.5.31.json --source ./antigravity --output ./antigravity.patched
+
+# 3. prove it works
+binpatch verify --profile versions/1.5.31.json --binary ./antigravity.patched
 ```
 
-No `pip install` of anything. Python 3.9+ standard library only. `codesign` is
-used for the re-signing step on macOS.
+The source fingerprint is checked first, so a profile can only ever be applied to
+the build it was written for.
 
 ---
 
-## Why this exists
+## Supported versions
 
-Every release moves code. A patch expressed as "the branch at 0x20152c0" breaks
-the moment the compiler reorders a basic block, and the failure mode is silent:
-you get a binary that still starts, still reports the right version, and is
-quietly wrong.
+| Version | Strategy | Change | Status |
+|---|---|---|---|
+| 1.5.26 | `branch-flip` | 4 bytes @ `0x20152c0` | verified |
+| 1.5.31 | `call-site-check` | 8 bytes @ `0x2a256cc`, `0x2a1cc3c` | verified |
 
-So the unit of work here is not an offset, it is a **strategy plus a proof**:
+Each `versions/<ver>.json` contains the strategy, parameters, the expected
+source hash, the expected patch sites, and the acceptance checks.
 
-- a strategy locates its target by *shape* (instruction pattern, symbol name,
-  call graph position), not by a hard-coded address;
-- it must find exactly one candidate, or it refuses;
-- it returns the exact words it wants changed, and why;
-- the framework applies only those words, re-signs, then **re-runs the strategy
-  against its own output** and requires `already_applied`.
+### Why two strategies
 
-If any of that fails, you get an error instead of a plausible-looking binary.
+`1.5.26` gates inside `authclient.checkFreeTierEligibility`: the function scans a
+list for a nine-byte token, and flipping the length-check branch means the token
+can never match.
+
+`1.5.31` rewrote that function (768 B → 1648 B). The branch flip still applies
+syntactically but no longer changes behaviour, because the decision moved. The
+stable anchor is now the **call site**: `BL` followed by `CBNZ x0` on the error
+interface, where the success path immediately reloads the return register.
+
+That is the general lesson recorded in `docs/methodology.md`: when a callee is
+rewritten, anchor on the caller.
 
 ---
 
-## Design
+## The engine
+
+`binpatch/` is a small, dependency-free Mach-O patching engine. It is reusable
+outside agy; agy is simply its first consumer.
 
 ```
 binpatch/
-├── macho.py                    # Mach-O: sections, __text, addr<->offset
+├── macho.py                    # sections, __text, addr<->offset
 ├── gosym.py                    # Go pclntab: exact function boundaries
 ├── isa.py                      # the handful of AArch64 shapes we match
 ├── strategies/
-│   ├── base.py                 # Strategy / Finding / Site
 │   ├── branch_flip.py          # flip a length-check branch in a string scan
 │   └── call_site_check.py      # NOP the error check at a callee's call sites
 ├── patch.py                    # invariants, apply, re-sign, re-verify
@@ -54,112 +65,88 @@ binpatch/
 └── cli.py
 ```
 
-### Strategies
+Python 3.9+, standard library only. `codesign` is used for re-signing (macOS).
 
-| Name | Anchor | Change | Use when |
-|---|---|---|---|
-| `branch-flip` | inside a function: `CMP #n` → branch → string constant → 9th byte compare | `b.ne` → `b` (4 bytes) | the callee is stable |
-| `call-site-check` | at every `BL` to a function: `BL` → `CBNZ/CBZ x0` | `CBNZ` → `NOP` (4 bytes each) | the callee keeps being rewritten |
+### Commands
 
-`call-site-check` additionally requires that the instruction after the error
-branch **reloads the return register** from the stack. That is what makes
-skipping the branch provably safe: the success path no longer depends on the
-value that was returned. If that shape is not there, the strategy refuses.
-
-### Adding a strategy
-
-Implement `inspect(macho, params) -> Finding` and register it in
-`binpatch/strategies/__init__.py`. See `docs/methodology.md` for the rules a
-strategy must follow (fail closed, unique candidate, minimal bytes).
-
----
-
-## Profiles
-
-Everything application-specific lives in JSON, so the code stays generic:
-
-```json
-{
-  "strategy": "call-site-check",
-  "params": { "function": "demo/internal/auth.checkTier" },
-  "verify": {
-    "deny_regex": "not eligible|not available|unsupported",
-    "checks": [
-      { "id": "version", "run": ["{bin}", "--version"], "expect_regex": "\\d+\\.\\d+\\.\\d+" },
-      { "id": "quota",   "run": ["{bin}", "usage"],     "expect_contains": "Limit" },
-      { "id": "model",   "pty": ["-i", "Reply with: ready"], "expect_contains": "ready", "timeout": 90 }
-    ]
-  }
-}
+```bash
+binpatch inspect --profile versions/1.5.31.json --source ./antigravity   # report only
+binpatch patch   --profile versions/1.5.31.json --source ./antigravity --output ./out
+binpatch verify  --profile versions/1.5.31.json --binary ./out
 ```
 
-See `profiles/` for both strategies.
-
-Check keys: `run` (argv list), `pty` (argv for a pseudo-terminal run),
-`expect_exit`, `expect_contains`, `expect_regex`, `deny_regex`, `timeout`,
-`label`. `{bin}` expands to the binary under test.
-
-### Why `pty`
-
-Some CLIs only produce output on the interactive path; their batch/print mode
-may stall behind a streaming layer. `pty` runs the command under `script(1)` and
-polls the transcript, so you can verify the real user-visible behaviour instead
-of a mode you do not actually use.
-
----
-
-## Acceptance, not vibes
-
-A patch is accepted only when **behaviour** passes:
-
-1. the binary starts and reports the expected version;
-2. the positive checks pass (the thing you need actually works);
-3. **no** check output matches `deny_regex`.
-
-Signature validity, version strings and "the bytes changed" are supporting
-evidence, never the verdict. A patch that produces a correctly signed binary
-which still shows the old restriction is a failed patch.
-
-`verify` exits non-zero on any failure, so it drops straight into CI.
+`inspect` writes nothing. `patch` refuses to overwrite an existing output.
 
 ---
 
 ## Safety invariants
 
-Enforced in `patch.py`, for every strategy:
+Enforced for every strategy, on every run:
 
-- the source is never written to;
+- the source is never written to, and its hash is unchanged afterwards;
 - an existing output file is never overwritten;
-- only the words named by the strategy may change (verified by bulk span
-  comparison, fast on multi-hundred-MB images);
-- the source hash is identical before and after;
-- after signing, the strategy is re-run against the output and must report
-  `already_applied`.
+- only the words named by the strategy change (bulk span comparison);
+- the output is re-signed and then **re-inspected with the same strategy**,
+  which must report `already_applied`;
+- the profile's `source_sha256` must match the input.
+
+A strategy must find exactly one candidate. Zero means "not here"; two means
+"this build is not what I think it is" — both are errors, never guesses.
+
+---
+
+## Acceptance is behavioural
+
+`binpatch verify` runs the checks in the version file and exits non-zero on any
+failure, so it drops into CI.
+
+The verdict never comes from "the bytes changed" or "the signature is valid".
+Those are supporting evidence. A patch that produces a correctly signed binary
+which still shows the old restriction is a **failed** patch.
+
+Checks come in two kinds:
+
+- **positive** — the capability actually works (quota returns real numbers,
+  models list, an interactive turn returns a real answer);
+- **negative** — no output matches `deny_regex` (region, eligibility, unsupported
+  service, …).
+
+And they must be *discriminating*: run the same checks against the unpatched
+build and confirm they fail. A suite that passes on both proves nothing.
+
+### Why `pty`
+
+Some CLIs only produce output on the interactive path; their batch mode can stall
+for reasons unrelated to the patch. `pty` checks drive the command under
+`script(1)` and poll the transcript, so verification exercises the path users
+actually take.
+
+---
+
+## Adding a new version
+
+1. Read `docs/methodology.md`.
+2. Get the official binary for the new release.
+3. `binpatch inspect` with the previous version's profile; if it refuses, the
+   shape changed — read `docs/adapting-a-new-version.md`.
+4. Write `versions/<new>.json` with the source hash and expected sites.
+5. `binpatch patch` then `binpatch verify`; run the same verify against the
+   unpatched binary and confirm it fails.
+6. Add a row to the table above.
 
 ---
 
 ## Scope and intent
 
-This is a maintenance tool: version-pinned hotfixes, compatibility shims,
-keeping an old build alive, and reproducible security research on software you
-are allowed to analyse.
-
-It is **not** a cracking toolkit. A profile is a description of a specific,
-reviewed change to a specific build — it is not portable to someone else's
-target and it should not be. If you publish a profile, you are publishing a
-recipe for that exact binary; think about whether that is yours to publish.
+This is a maintenance toolkit for a CLI you run yourself: keep a working build
+on a machine where the vendor's availability check says no, and keep the change
+auditable and reversible.
 
 Use it on software you own, have licensed, or are authorised to test. Bypassing
-a vendor's access or eligibility controls may violate their terms and local law,
-regardless of how the tool is built.
-
----
-
-## Status
-
-Early. Two strategies, macOS re-signing, no test fixtures yet (a synthetic
-Mach-O fixture is the next thing to add). The analysis layer is
-platform-independent; only `patch` needs macOS.
+a vendor's access or eligibility controls may violate their terms of service and
+local law regardless of how the patch is produced. The version files here
+describe exact, reviewed changes to exact builds — they are not a general recipe
+and should not be presented as one.
 
 ## License
 

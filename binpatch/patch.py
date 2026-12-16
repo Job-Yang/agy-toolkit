@@ -47,6 +47,17 @@ def _run(argv: list[str], what: str) -> bytes:
 
 def inspect(source: Path, profile: dict) -> Finding:
     data = source.read_bytes()
+
+    # A version file is pinned to one build. Refusing a mismatched source is
+    # what makes "download the profile and run it" safe.
+    expected = profile.get("source_sha256")
+    if expected:
+        actual = hashlib.sha256(data).hexdigest()
+        if actual != expected:
+            raise PatchError(
+                f"source fingerprint mismatch\n  expected {expected}\n  actual   {actual}"
+            )
+
     macho = MachO(data)
     strategy = get_strategy(profile["strategy"])
     return strategy.inspect(macho, profile.get("params", {}))
@@ -90,12 +101,16 @@ def _entitlements_of(path: Path) -> bytes:
     return plistlib.dumps({})
 
 
-def _sign(path: Path, entitlements: bytes) -> None:
+def _sign(path: Path, entitlements: bytes, identifier: str | None = None) -> None:
     ent = path.with_suffix(path.suffix + ".entitlements.plist")
     if ent.exists():
         ent.unlink()
     ent.write_bytes(entitlements)
-    _run(["codesign", "--force", "--sign", "-", "--entitlements", str(ent), str(path)], "codesign")
+    cmd = ["codesign", "--force", "--sign", "-"]
+    if identifier:
+        cmd += ["--identifier", identifier]
+    cmd += ["--entitlements", str(ent), str(path)]
+    _run(cmd, "codesign")
     _run(["codesign", "--verify", "--strict", str(path)], "codesign verify")
 
 
@@ -139,7 +154,12 @@ def patch(source: Path, output: Path, profile: dict) -> dict:
     if original[cursor:] != bytes(data[cursor:]):
         raise PatchError(f"unexpected modification after 0x{cursor:x}")
 
-    _sign(output, _entitlements_of(source))
+    # Reproducibility anchor: the hash of the code before signing. Signature
+    # bytes depend on the signing identity and time, so they are not stable;
+    # this hash is.
+    code_sha = hashlib.sha256(bytes(data)).hexdigest()
+
+    _sign(output, _entitlements_of(source), profile.get("sign_identifier"))
 
     after = inspect(output, profile)
     if after.status != "already_applied":
@@ -152,6 +172,7 @@ def patch(source: Path, output: Path, profile: dict) -> dict:
         source=str(source),
         source_sha256=source_sha,
         output=str(output),
+        code_sha256=code_sha,
         output_sha256=_sha256(output),
         codesign_verified=True,
         source_unchanged=True,
