@@ -1,0 +1,33 @@
+{
+  "_comment": "Synthetic example. Replace every value with your own target's; nothing here matches a real product.",
+  "name": "demo-cli",
+  "platform": "darwin-arm64",
+  "strategy": "call-site-check",
+  "params": {
+    "function": "demo/internal/auth.checkTier"
+  },
+  "verify": {
+    "env": {
+      "DEMO_DISABLE_AUTO_UPDATE": "true"
+    },
+    "deny_regex": "not eligible|not available|unsupported|access denied",
+    "checks": [
+      {
+        "id": "version",
+        "run": ["{bin}", "--version"],
+        "expect_regex": "\\d+\\.\\d+\\.\\d+"
+      },
+      {
+        "id": "quota",
+        "run": ["{bin}", "usage"],
+        "expect_contains": "Limit"
+      },
+      {
+        "id": "model-result",
+        "pty": ["-i", "Reply with the single word: ready"],
+        "expect_contains": "ready",
+        "timeout": 90
+      }
+    ]
+  }
+}

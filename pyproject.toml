@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "binpatch"
+version = "0.1.0"
+description = "Version-pinned binary patching with proofs instead of guesses"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "jobyang" }]
+keywords = ["reverse-engineering", "binary-patch", "mach-o", "go", "arm64", "hotfix"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Debuggers",
+]
+dependencies = []
+
+[project.scripts]
+binpatch = "binpatch.cli:main"
+
+[tool.setuptools]
+packages = ["binpatch", "binpatch.strategies"]

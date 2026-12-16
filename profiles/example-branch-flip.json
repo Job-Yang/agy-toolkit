@@ -1,0 +1,22 @@
+{
+  "_comment": "Synthetic example of the string-scan strategy. Values are placeholders.",
+  "name": "demo-cli",
+  "platform": "darwin-arm64",
+  "strategy": "branch-flip",
+  "params": {
+    "function": "demo/internal/auth.checkTier",
+    "compare_value": 9,
+    "prefix": "example-",
+    "tail": "z"
+  },
+  "verify": {
+    "deny_regex": "not eligible|not available|unsupported|access denied",
+    "checks": [
+      {
+        "id": "version",
+        "run": ["{bin}", "--version"],
+        "expect_regex": "\\d+\\.\\d+\\.\\d+"
+      }
+    ]
+  }
+}
