@@ -1,0 +1,40 @@
+docs/stability.md
+  s_4fd139571a6b74::t_2e39651e126e41 1-108
+tests/test_branch_flip_matcher.py
+  s_4fd139571a6b74::t_12e93ab20f245e 1-155
+docs/versions/1.5.31.md
+  s_4fd139571a6b74::t_e4d8f584d200cc 1-85
+docs/acceptance.md
+  s_4fd139571a6b74::t_fee123dc36e0ec 1-81
+docs/versions/1.5.26.md
+  s_4fd139571a6b74::t_ce3e15baf07bad 1-73
+docs/background.md
+  s_4fd139571a6b74::t_8258ad1afc9c51 1-63
+README.md
+  s_4fd139571a6b74::t_a1de07637f192d 24-43
+  s_4fd139571a6b74::t_befc5b097c911a 86-90
+docs/upgrade-and-rollback.md
+  s_4fd139571a6b74::t_09ff6d12c5b666 1-75
+binpatch/strategies/branch_flip.py
+  s_4fd139571a6b74::t_b9483ace573210 69,72-73
+  s_4fd139571a6b74::t_b341f59d2d51ba 144
+  s_4fd139571a6b74::t_819b0b48412f90 120,140,195
+tools/google-clean-kit.sh
+  s_4fd139571a6b74::t_61b547dd4af9f4 1-1606
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "241d80153433af529bea7ffa88344125531e0d69",
+  "prompts": {},
+  "sessions": {
+    "s_4fd139571a6b74": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-94b85c0c-ad95-4c07-9ee1-907b98a52e8b",
+        "model": "unknown"
+      },
+      "human_author": "Job-Yang <12570033+Job-Yang@users.noreply.github.com>"
+    }
+  }
+}
