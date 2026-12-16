@@ -45,13 +45,15 @@ def _run(argv: list[str], what: str) -> bytes:
     return result.stdout
 
 
-def inspect(source: Path, profile: dict) -> Finding:
+def inspect(source: Path, profile: dict, check_fingerprint: bool = True) -> Finding:
     data = source.read_bytes()
 
     # A version file is pinned to one build. Refusing a mismatched source is
     # what makes "download the profile and run it" safe.
+    # The post-sign re-inspection deliberately skips this: there we are checking
+    # the *output*, whose hash is expected to differ.
     expected = profile.get("source_sha256")
-    if expected:
+    if check_fingerprint and expected:
         actual = hashlib.sha256(data).hexdigest()
         if actual != expected:
             raise PatchError(
@@ -161,7 +163,7 @@ def patch(source: Path, output: Path, profile: dict) -> dict:
 
     _sign(output, _entitlements_of(source), profile.get("sign_identifier"))
 
-    after = inspect(output, profile)
+    after = inspect(output, profile, check_fingerprint=False)
     if after.status != "already_applied":
         raise PatchError(f"post-sign verification failed (status={after.status})")
     if _sha256(source) != source_sha:
