@@ -21,6 +21,26 @@ the build it was written for.
 
 ---
 
+## Read this first
+
+This repository replaces a static write-up: the thinking, the process and the
+artifacts now live in one place and can be updated together.
+
+| Document | Answers |
+|---|---|
+| [`docs/background.md`](docs/background.md) | why a region signal survives a proxy, and why the patch is the *fifth* layer |
+| [`docs/acceptance.md`](docs/acceptance.md) | what "it works" means, and why the checks must fail on the unpatched build |
+| [`docs/upgrade-and-rollback.md`](docs/upgrade-and-rollback.md) | when to upgrade, and how to go back in one command |
+| [`docs/stability.md`](docs/stability.md) | the five ways a patch can be wrong, and what catches each |
+| [`docs/methodology.md`](docs/methodology.md) | why patches are anchored on shape and backed by a proof |
+| [`docs/adapting-a-new-version.md`](docs/adapting-a-new-version.md) | the checklist for the day a release lands |
+| [`docs/versions/`](docs/versions/) | per-version reasoning: what changed and why the patch looks like it does |
+
+`tools/google-clean-kit.sh` handles the other four layers: it inspects proxy
+state, Chrome profile location permissions, split-tunnel coverage and the real
+egress. It is deliberately separate from the patch — fixing the patch while the
+network leaks changes nothing.
+
 ## Supported versions
 
 | Version | Strategy | Change | Status |
@@ -63,6 +83,11 @@ binpatch/
 ├── patch.py                    # invariants, apply, re-sign, re-verify
 ├── verify.py                   # profile-driven acceptance checks
 └── cli.py
+
+versions/                       # one file per release: fingerprint + strategy + checks
+docs/                           # why, how, and what went wrong before
+tools/google-clean-kit.sh       # the other four layers (network, location, profiles)
+tests/                          # matcher regressions built from raw instructions
 ```
 
 Python 3.9+, standard library only. `codesign` is used for re-signing (macOS).

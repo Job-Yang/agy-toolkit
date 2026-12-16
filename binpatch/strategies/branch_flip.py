@@ -66,10 +66,11 @@ def _match(data: bytes, text, func_start: int, func_end: int, at: int, p: dict):
     if not isa.is_cmp_immediate(word(at), len_val):
         return None
     try:
-        loop, kind = isa.branch_target(word(at + 4), text.to_addr(at + 4))
+        loop_addr, kind = isa.branch_target(word(at + 4), text.to_addr(at + 4))
     except ValueError:
         return None
-    if kind not in ("b.cond", "b") or not (func_start <= text.to_offset(loop) < at):
+    loop = text.to_offset(loop_addr)  # report offsets everywhere
+    if kind not in ("b.cond", "b") or not (func_start <= loop < at):
         return None
     if kind == "b.cond" and isa.cond_name(word(at + 4)) != "ne":
         return None
@@ -116,7 +117,7 @@ def _match(data: bytes, text, func_start: int, func_end: int, at: int, p: dict):
         target, kind2 = isa.branch_target(word(cur), text.to_addr(cur))
     except ValueError:
         return None
-    if kind2 != "b.cond" or target != loop:
+    if kind2 != "b.cond" or target != loop_addr:
         return None
 
     ldrb = word(cur + 4)
@@ -136,11 +137,11 @@ def _match(data: bytes, text, func_start: int, func_end: int, at: int, p: dict):
         target2, kind3 = isa.branch_target(word(cur + 12), text.to_addr(cur + 12))
     except ValueError:
         return None
-    if kind3 != "b.cond" or target2 != loop:
+    if kind3 != "b.cond" or target2 != loop_addr:
         return None
 
     branch_off = at + 4
-    applied = word(branch_off) == isa.encode_b(text.to_addr(branch_off), loop)
+    applied = word(branch_off) == isa.encode_b(text.to_addr(branch_off), loop_addr)
     return {
         "compare": at,
         "branch": branch_off,
@@ -191,7 +192,7 @@ class BranchFlip(Strategy):
         c = candidates[0]
 
         branch_pc = macho.text.to_addr(c["branch"])
-        patched = isa.encode_b(branch_pc, c["loop"])
+        patched = isa.encode_b(branch_pc, macho.text.to_addr(c["loop"]))
         site = Site(c["branch"], macho.word(c["branch"]), patched,
                     note=f"length branch ({c['layout']} constant)")
         return Finding(
