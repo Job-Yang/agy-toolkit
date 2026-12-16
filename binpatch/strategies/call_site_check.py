@@ -30,7 +30,10 @@ class CallSiteCheck(Strategy):
     def inspect(self, macho: MachO, params: dict) -> Finding:
         if "function" not in params:
             raise StrategyError("missing param: function")
-        func = find_unique(macho, params["function"])
+        function = params["function"]
+        if not isinstance(function, str) or not function:
+            raise StrategyError("function must be a non-empty string")
+        func = find_unique(macho, function)
         text = macho.text
         target = text.to_addr(func.start)
         data = macho.data

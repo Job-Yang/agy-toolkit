@@ -158,12 +158,23 @@ class BranchFlip(Strategy):
         for key in ("function", "prefix", "tail"):
             if key not in params:
                 raise StrategyError(f"missing param: {key}")
-        p = {
-            "compare_value": params.get("compare_value", 9),
-            "prefix": params["prefix"],
-            "tail": params["tail"],
-        }
-        func = find_unique(macho, params["function"])
+
+        function = params["function"]
+        if not isinstance(function, str) or not function:
+            raise StrategyError("function must be a non-empty string")
+        prefix = params["prefix"]
+        if not isinstance(prefix, str) or len(prefix.encode("utf-8")) != 8:
+            raise StrategyError("prefix must be exactly 8 bytes (one arm64 register)")
+        tail = params["tail"]
+        if not isinstance(tail, str) or len(tail) != 1:
+            raise StrategyError("tail must be a single character")
+        compare_value = params.get("compare_value", 9)
+        if (not isinstance(compare_value, int) or isinstance(compare_value, bool)
+                or not 0 <= compare_value <= 4095):
+            raise StrategyError("compare_value must be an integer in 0..4095 (CMP immediate)")
+
+        p = {"compare_value": compare_value, "prefix": prefix, "tail": tail}
+        func = find_unique(macho, function)
         if not (0 < func.size < 65536):
             raise StrategyError("function size out of expected range")
 

@@ -87,9 +87,20 @@ def _run_pty(cmd: list[str], timeout: float, env: dict, expect: str | None) -> t
             pass
 
 
+def _compile(pattern: str | None, where: str, ignore_case: bool = False) -> re.Pattern | None:
+    if not pattern:
+        return None
+    try:
+        return re.compile(pattern, re.IGNORECASE if ignore_case else 0)
+    except re.error as exc:
+        raise ValueError(f"invalid regex in {where}: {exc}") from None
+
+
 def run(binary: Path, profile: dict, verbose: bool = False) -> list[CheckResult]:
     spec = profile.get("verify") or {}
-    default_deny = spec.get("deny_regex")
+    # Compile once, up front: a bad pattern should be a profile error, not a
+    # crash halfway through a check.
+    default_deny = _compile(spec.get("deny_regex"), "verify.deny_regex", ignore_case=True)
     env = dict(os.environ)
     for key, value in (spec.get("env") or {}).items():
         env[key] = _expand(value, binary)
@@ -97,7 +108,10 @@ def run(binary: Path, profile: dict, verbose: bool = False) -> list[CheckResult]
     results: list[CheckResult] = []
     for check in spec.get("checks", []):
         cid = check.get("id", "check")
-        deny = check.get("deny_regex", default_deny)
+        deny = default_deny
+        if "deny_regex" in check:
+            deny = _compile(check["deny_regex"], f"check {cid}.deny_regex", ignore_case=True)
+        expect_re = _compile(check.get("expect_regex"), f"check {cid}.expect_regex")
         timeout = float(check.get("timeout", 60))
 
         if "pty" in check:
@@ -115,9 +129,9 @@ def run(binary: Path, profile: dict, verbose: bool = False) -> list[CheckResult]
             problems.append(f"exit {code}")
         if "expect_contains" in check and check["expect_contains"] not in out:
             problems.append(f"missing {check['expect_contains']!r}")
-        if "expect_regex" in check and not re.search(check["expect_regex"], out):
+        if expect_re and not expect_re.search(out):
             problems.append(f"no match for /{check['expect_regex']}/")
-        if deny and re.search(deny, out, re.IGNORECASE):
+        if deny and deny.search(out):
             problems.append("restriction notice present")
 
         ok = not problems

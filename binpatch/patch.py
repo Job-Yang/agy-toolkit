@@ -57,12 +57,42 @@ def inspect(source: Path, profile: dict, check_fingerprint: bool = True) -> Find
         actual = hashlib.sha256(data).hexdigest()
         if actual != expected:
             raise PatchError(
-                f"source fingerprint mismatch\n  expected {expected}\n  actual   {actual}"
+                f"source fingerprint mismatch\n  expected {expected}\n  actual   {actual}\n"
+                "This profile is pinned to one official build. If you are pointing it at "
+                "a patched output, use `binpatch verify` instead."
             )
 
     macho = MachO(data)
     strategy = get_strategy(profile["strategy"])
-    return strategy.inspect(macho, profile.get("params", {}))
+    finding = strategy.inspect(macho, profile.get("params", {}))
+    _check_expected(finding, profile)
+    return finding
+
+
+def _check_expected(finding: Finding, profile: dict) -> None:
+    """Compare the strategy's result against the sites recorded for this build.
+
+    The strategy answers "what does this shape match here". ``expected_patch``
+    answers "what did we verify last time". If they disagree, the shape matched
+    somewhere else — which is exactly the silent failure this project exists to
+    prevent, so it is an error rather than a warning.
+    """
+    expected_spec = profile.get("expected_patch") or {}
+    expected_sites = expected_spec.get("sites") or []
+    if not expected_sites:
+        return
+    expected = sorted(
+        (int(s["offset"], 16), int(s["after"], 16)) for s in expected_sites
+    )
+    actual = sorted((s.offset, s.patched) for s in finding.sites)
+    if expected != actual:
+        def fmt(items):
+            return ", ".join(f"0x{off:x}=0x{word:08x}" for off, word in items)
+        raise PatchError(
+            "patch sites do not match expected_patch\n"
+            f"  expected {fmt(expected)}\n"
+            f"  actual   {fmt(actual)}"
+        )
 
 
 def report_dict(finding: Finding, **extra) -> dict:
@@ -116,6 +146,44 @@ def _sign(path: Path, entitlements: bytes, identifier: str | None = None) -> Non
     _run(["codesign", "--verify", "--strict", str(path)], "codesign verify")
 
 
+def _discard(path: Path) -> None:
+    for p in (path, path.with_suffix(path.suffix + ".entitlements.plist")):
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
+def _apply_and_sign(source: Path, output: Path, data: bytearray, touched: set[int],
+                    profile: dict, source_sha: str) -> str:
+    """Write the patched bytes, prove only they changed, sign, and re-inspect."""
+    output.write_bytes(bytes(data))
+
+    # Only the intended words may differ. Compare the untouched spans in bulk so
+    # this stays fast on very large images.
+    original = source.read_bytes()
+    cursor = 0
+    for off in sorted(touched):
+        if original[cursor:off] != bytes(data[cursor:off]):
+            raise PatchError(f"unexpected modification before 0x{off:x}")
+        cursor = off + 4
+    if original[cursor:] != bytes(data[cursor:]):
+        raise PatchError(f"unexpected modification after 0x{cursor:x}")
+
+    # Reproducibility anchor: the hash of the code before signing. Signature
+    # bytes depend on the signing identity, so they are not stable; this is.
+    code_sha = hashlib.sha256(bytes(data)).hexdigest()
+
+    _sign(output, _entitlements_of(source), profile.get("sign_identifier"))
+
+    after = inspect(output, profile, check_fingerprint=False)
+    if after.status != "already_applied":
+        raise PatchError(f"post-sign verification failed (status={after.status})")
+    if _sha256(source) != source_sha:
+        raise PatchError("source changed during patching")
+    return code_sha
+
+
 def patch(source: Path, output: Path, profile: dict) -> dict:
     if sys.platform != "darwin":
         raise PatchError("re-signing is implemented for macOS only")
@@ -143,31 +211,12 @@ def patch(source: Path, output: Path, profile: dict) -> dict:
         touched.add(site.offset)
 
     shutil.copy2(source, output)
-    output.write_bytes(bytes(data))
-
-    # Only the intended words may differ. Compare the untouched spans in bulk so
-    # this stays fast on very large images.
-    original = source.read_bytes()
-    cursor = 0
-    for off in sorted(touched):
-        if original[cursor:off] != bytes(data[cursor:off]):
-            raise PatchError(f"unexpected modification before 0x{off:x}")
-        cursor = off + 4
-    if original[cursor:] != bytes(data[cursor:]):
-        raise PatchError(f"unexpected modification after 0x{cursor:x}")
-
-    # Reproducibility anchor: the hash of the code before signing. Signature
-    # bytes depend on the signing identity and time, so they are not stable;
-    # this hash is.
-    code_sha = hashlib.sha256(bytes(data)).hexdigest()
-
-    _sign(output, _entitlements_of(source), profile.get("sign_identifier"))
-
-    after = inspect(output, profile, check_fingerprint=False)
-    if after.status != "already_applied":
-        raise PatchError(f"post-sign verification failed (status={after.status})")
-    if _sha256(source) != source_sha:
-        raise PatchError("source changed during patching")
+    try:
+        code_sha = _apply_and_sign(source, output, data, touched, profile, source_sha)
+    except BaseException:
+        # A failed run must not leave a file that blocks the retry.
+        _discard(output)
+        raise
 
     payload = report_dict(
         finding,

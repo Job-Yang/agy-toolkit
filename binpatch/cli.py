@@ -14,12 +14,12 @@ from .strategies import StrategyError
 from .verify import run as run_verify
 
 
-def _load_profile(path: Path) -> dict:
+def _load_profile(path: Path, require_strategy: bool = True) -> dict:
     try:
         profile = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise SystemExit(f"cannot read profile {path}: {exc}")
-    if "strategy" not in profile:
+    if require_strategy and "strategy" not in profile:
         raise SystemExit(f"profile {path} has no 'strategy'")
     return profile
 
@@ -41,7 +41,8 @@ def cmd_patch(args) -> int:
 
 
 def cmd_verify(args) -> int:
-    profile = _load_profile(args.profile)
+    # A verify-only profile does not need a patch strategy.
+    profile = _load_profile(args.profile, require_strategy=False)
     results = run_verify(args.binary, profile, verbose=args.verbose)
     failed = 0
     for r in results:
@@ -80,7 +81,10 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except (PatchError, StrategyError, MachOError, OSError) as exc:
+    except (PatchError, ValueError, OSError) as exc:
+        # ValueError covers MachOError, GoSymbolError and StrategyError: every
+        # rejection path in the engine is one of them. A traceback here would
+        # mean an unhandled bug, not a bad input.
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

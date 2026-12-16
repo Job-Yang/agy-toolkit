@@ -113,7 +113,11 @@ Enforced for every strategy, on every run:
 - only the words named by the strategy change (bulk span comparison);
 - the output is re-signed and then **re-inspected with the same strategy**,
   which must report `already_applied`;
-- the profile's `source_sha256` must match the input.
+- the profile's `source_sha256` must match the input;
+- the sites the strategy found must equal the profile's `expected_patch`, so a
+  shape that still matches *somewhere else* is an error, not a silent success;
+- a failed run leaves nothing behind: the partial output is removed, so the
+  retry is not blocked by "output already exists".
 
 A strategy must find exactly one candidate. Zero means "not here"; two means
 "this build is not what I think it is" — both are errors, never guesses.

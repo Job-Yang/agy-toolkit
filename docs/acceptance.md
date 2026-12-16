@@ -69,6 +69,12 @@ binpatch verify --profile versions/<ver>.json --binary ./official   # must fail
 
 Exit code is non-zero on any failure, so step 2 and 3 drop into CI unchanged.
 
+> These checks talk to the network and to the vendor's API. Whatever proxy or
+> environment the client needs must already be in place — `verify` inherits the
+> environment it is run from and does not configure networking. A `verify` run
+> without working egress fails on timeouts, which is correct: it cannot prove
+> the patch works if it cannot reach the service.
+
 ## Reporting
 
 A version is "verified" only when the record states:
