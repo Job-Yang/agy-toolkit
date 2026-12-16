@@ -118,6 +118,19 @@ Enforced for every strategy, on every run:
 A strategy must find exactly one candidate. Zero means "not here"; two means
 "this build is not what I think it is" — both are errors, never guesses.
 
+### Reproducibility
+
+The signature's identifier is derived from the output **filename**, so the file
+hash depends on what you call the output. Name it `agy` and the result is
+byte-identical to the shipped binary:
+
+```
+b73a12b9fd59ee9f2b5dc3425a3bcbf1de959289de5afabb0fd95fd7c4444fcc  (1.5.31)
+```
+
+Across machines, compare `code_sha256` from the patch report instead: it covers
+the patched code and is independent of naming and signing.
+
 ---
 
 ## Acceptance is behavioural
