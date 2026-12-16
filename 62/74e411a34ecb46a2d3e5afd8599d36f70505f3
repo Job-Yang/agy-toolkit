@@ -1,0 +1,36 @@
+README.md
+  s_4fd139571a6b74::t_3e4a9725a00471 1,3-4,6-8,11-16,19-20,24-32,34,36-38,40-43,45-46,50-53,57,68,70,72-76,78,82,84,86-91,93-94,98,100-101,103-105,107,109-112,114-115,117,119-122,126,128-135,139-143,145-149
+binpatch/patch.py
+  s_4fd139571a6b74::t_f2b88fb6475cb4 50-60
+  s_4fd139571a6b74::t_4d5e92ee3129ee 175
+  s_4fd139571a6b74::t_5cba8d6a3b48e5 104,109-113
+  s_4fd139571a6b74::t_ec6f4827d48f0e 157-162
+docs/adapting-a-new-version.md
+  s_4fd139571a6b74::t_76f32b8d65e5f3 1-118
+pyproject.toml
+  s_4fd139571a6b74::t_13cd92977f4929 6,8
+versions/1.5.31.json
+  s_4fd139571a6b74::t_4b90c302faeda1 1-36
+versions/1.5.26.json
+  s_4fd139571a6b74::t_32c14f3a4a916a 1-39
+binpatch/strategies/branch_flip.py
+  s_4fd139571a6b74::t_39b0a7331abb59 87-91,95-102,111
+  s_4fd139571a6b74::t_b6c7715131518f 148
+  s_4fd139571a6b74::t_e1f33f35d4175b 175-184,186-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "6274e411a34ecb46a2d3e5afd8599d36f70505f3",
+  "prompts": {},
+  "sessions": {
+    "s_4fd139571a6b74": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-94b85c0c-ad95-4c07-9ee1-907b98a52e8b",
+        "model": "unknown"
+      },
+      "human_author": "Job-Yang <12570033+Job-Yang@users.noreply.github.com>"
+    }
+  }
+}
