@@ -23,6 +23,10 @@ the build it was written for.
 
 ## Read this first
 
+**If you are an AI agent:** start with [`AGENTS.md`](AGENTS.md). It contains the
+decision tree for the three jobs you are likely to be given — use an existing
+patch, derive one for a new release, or change the engine.
+
 This repository replaces a static write-up: the thinking, the process and the
 artifacts now live in one place and can be updated together.
 
