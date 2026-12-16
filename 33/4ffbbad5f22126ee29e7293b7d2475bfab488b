@@ -1,0 +1,45 @@
+tests/test_invariants.py
+  s_4fd139571a6b74::t_a296943131691b 1-71
+binpatch/patch.py
+  s_4fd139571a6b74::t_a847428c5a3a4b 67-95
+  s_4fd139571a6b74::t_00ef4ebfc04b37 149-186
+  s_4fd139571a6b74::t_ceafa9ca95e6d3 214-219
+  s_4fd139571a6b74::t_0fedfe943c5e0a 60-62
+binpatch/strategies/call_site_check.py
+  s_4fd139571a6b74::t_cc05f7ceb07831 33-36
+binpatch/strategies/branch_flip.py
+  s_4fd139571a6b74::t_f0b56adb14535f 161-177
+binpatch/verify.py
+  s_4fd139571a6b74::t_cdaebf175aabdd 91-93,95-98,101-102
+  s_4fd139571a6b74::t_5113836542b595 90,94
+  s_4fd139571a6b74::t_477ede9943d777 103,111-114
+  s_4fd139571a6b74::t_00f324756b119f 132,134
+versions/1.5.26.json
+  s_4fd139571a6b74::t_c0b606d3f1a710 15-17
+README.md
+  s_4fd139571a6b74::t_7017b4049959fb 116-120
+binpatch/cli.py
+  s_4fd139571a6b74::t_6cd790bba45177 17,22
+  s_4fd139571a6b74::t_7a91d5200aabb0 84-87
+  s_4fd139571a6b74::t_a2c9a45b137076 44-45
+docs/acceptance.md
+  s_4fd139571a6b74::t_abaf80302b7716 72-77
+docs/versions/1.5.26.md
+  s_4fd139571a6b74::t_da19ea2d1ba98d 40-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "334ffbbad5f22126ee29e7293b7d2475bfab488b",
+  "prompts": {},
+  "sessions": {
+    "s_4fd139571a6b74": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-94b85c0c-ad95-4c07-9ee1-907b98a52e8b",
+        "model": "unknown"
+      },
+      "human_author": "Job-Yang <12570033+Job-Yang@users.noreply.github.com>"
+    }
+  }
+}
