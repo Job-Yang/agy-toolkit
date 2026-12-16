@@ -1,0 +1,21 @@
+README.md
+  s_4fd139571a6b74::t_9d35a0c30c5fe5 26-29
+AGENTS.md
+  s_4fd139571a6b74::t_ee0c21fc240dcb 1-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "24cb3806916b9249142c3dffb38493ce68028f6f",
+  "prompts": {},
+  "sessions": {
+    "s_4fd139571a6b74": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-94b85c0c-ad95-4c07-9ee1-907b98a52e8b",
+        "model": "unknown"
+      },
+      "human_author": "Job-Yang <12570033+Job-Yang@users.noreply.github.com>"
+    }
+  }
+}
