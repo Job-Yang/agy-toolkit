@@ -1,0 +1,19 @@
+.gitignore
+  s_4fd139571a6b74::t_153d2fff0c994e 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c50c1e714be178f42ee278b2b950a22fca1c2800",
+  "prompts": {},
+  "sessions": {
+    "s_4fd139571a6b74": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "session-94b85c0c-ad95-4c07-9ee1-907b98a52e8b",
+        "model": "unknown"
+      },
+      "human_author": "Job-Yang <12570033+Job-Yang@users.noreply.github.com>"
+    }
+  }
+}
